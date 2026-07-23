@@ -20,10 +20,10 @@ import Footer from '../components/Footer';
 
 /* ── Status config ──────────────────────────────────────────────── */
 const STATUS = {
-  active:    { variant: 'green',  label: 'Active',     dot: '#22C55E' },
-  'low-use': { variant: 'orange', label: 'Low Use',    dot: '#F59E0B' },
-  unused:    { variant: 'red',    label: 'Unused',     dot: '#EF4444' },
-  duplicate: { variant: 'purple', label: 'Duplicate',  dot: '#8B5CF6' },
+  active: { variant: 'green', label: 'Active', dot: '#22C55E' },
+  'low-use': { variant: 'orange', label: 'Low Use', dot: '#F59E0B' },
+  unused: { variant: 'red', label: 'Unused', dot: '#EF4444' },
+  duplicate: { variant: 'purple', label: 'Duplicate', dot: '#8B5CF6' },
 };
 
 /* ── Scan progress component ────────────────────────────────────── */
@@ -430,9 +430,9 @@ export default function SubscriptionPage() {
             {/* ── Stat row ── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               {[
-                { label: 'Monthly Spend',  value: `$${totalMonthly.toFixed(0)}`, color: '#F1F5F9', to: totalMonthly, prefix: '$' },
-                { label: 'Annual Spend',   value: `$${totalYearly.toFixed(0)}`,  color: '#F59E0B', to: totalYearly,  prefix: '$' },
-                { label: 'Unused / Low',   value: unusedCount, color: '#EF4444', to: unusedCount,  prefix: ''  },
+                { label: 'Monthly Spend', value: `$${totalMonthly.toFixed(0)}`, color: '#F1F5F9', to: totalMonthly, prefix: '$' },
+                { label: 'Annual Spend', value: `$${totalYearly.toFixed(0)}`, color: '#F59E0B', to: totalYearly, prefix: '$' },
+                { label: 'Unused / Low', value: unusedCount, color: '#EF4444', to: unusedCount, prefix: '' },
                 { label: 'Potential Save', value: `$${potentialSavings.toFixed(0)}/yr`, color: '#22C55E', to: potentialSavings, prefix: '$' },
               ].map(({ label, color, to, prefix }, i) => (
                 <motion.div

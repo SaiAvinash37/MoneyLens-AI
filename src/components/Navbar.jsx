@@ -30,11 +30,10 @@ export default function Navbar() {
         initial={{ y: -70, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.55, ease: [0.4, 0, 0.2, 1] }}
-        className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
-          scrolled
+        className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled
             ? 'glass-strong shadow-xl shadow-black/20 border-b border-[#1a2840]'
             : 'bg-transparent'
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[60px]">
@@ -66,9 +65,8 @@ export default function Navbar() {
                   <Link
                     key={href}
                     to={href}
-                    className={`relative px-4 py-2 rounded-lg text-[13.5px] font-medium transition-colors duration-150 ${
-                      active ? 'text-white' : 'text-[#64748b] hover:text-[#94a3b8]'
-                    }`}
+                    className={`relative px-4 py-2 rounded-lg text-[13.5px] font-medium transition-colors duration-150 ${active ? 'text-white' : 'text-[#64748b] hover:text-[#94a3b8]'
+                      }`}
                   >
                     {active && (
                       <motion.span
@@ -156,11 +154,10 @@ export default function Navbar() {
                   >
                     <Link
                       to={href}
-                      className={`flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all ${
-                        active
+                      className={`flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all ${active
                           ? 'bg-[#4F8EF7]/10 text-white border border-[#4F8EF7]/20'
                           : 'text-[#64748b] hover:text-white hover:bg-white/4'
-                      }`}
+                        }`}
                     >
                       {label}
                       <ChevronRight size={14} className="opacity-40" />

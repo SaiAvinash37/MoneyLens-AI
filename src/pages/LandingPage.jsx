@@ -13,6 +13,9 @@ import HeroPreviewCard from '../components/HeroPreviewCard';
 import AnimatedCounter from '../components/AnimatedCounter';
 import AnalysisScreen from '../components/AnalysisScreen';
 import { useToast } from '../components/Toast';
+// Explicit .js import targets gemini.js (Phase 5 SDK service) over gemini.ts
+import { analyzeProduct } from '../services/gemini.js';
+import { useAnalysis } from '../context/AnalysisContext';
 
 /* ── Constants ────────────────────────────────────────────────── */
 
@@ -93,9 +96,9 @@ const HOW_IT_WORKS = [
 
 const METRICS = [
   { to: 2.4, prefix: '', suffix: 'M+', label: 'Products Analyzed', decimals: 1 },
-  { to: 48,  prefix: '$', suffix: 'M',  label: 'Money Saved',       decimals: 0 },
-  { to: 97,  prefix: '', suffix: '%',  label: 'Pattern Detection',  decimals: 0 },
-  { to: 94,  prefix: '', suffix: '%',  label: 'User Satisfaction',  decimals: 0 },
+  { to: 48, prefix: '$', suffix: 'M', label: 'Money Saved', decimals: 0 },
+  { to: 97, prefix: '', suffix: '%', label: 'Pattern Detection', decimals: 0 },
+  { to: 94, prefix: '', suffix: '%', label: 'User Satisfaction', decimals: 0 },
 ];
 
 const TESTIMONIALS = [
@@ -154,26 +157,105 @@ export default function LandingPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { setAnalysisResult, setRawResponse, setAnalysisInput } = useAnalysis();
   const fileRef = useRef(null);
   const featuresRef = useRef(null);
   const featuresInView = useInView(featuresRef, { once: true, margin: '-80px' });
   const metricsRef = useRef(null);
 
-  const handleAnalyze = () => {
+  /**
+   * Automatically detect the type of input the user provided.
+   * Returns the appropriate ProductInput object for analyzeProduct().
+   */
+  function buildProductInput(inputText) {
+    if (!inputText) return {};
+    const lower = inputText.toLowerCase();
+    if (lower.includes('amazon'))   return { amazonUrl: inputText };
+    if (lower.includes('flipkart')) return { flipkartUrl: inputText };
+    // Treat anything else (eBay, plain name, etc.) as a description
+    return { description: inputText };
+  }
+
+  /**
+   * Triggered when the user clicks "Analyze Now", "view demo", or uploads a file.
+   *
+   * Strategy: show the loading animation immediately, then fire the Gemini request
+   * in parallel. By the time the 4-second AnalysisScreen animation finishes, the
+   * API call has usually resolved — giving a seamless, zero-wait UX.
+   */
+  const handleAnalyze = async () => {
+    const inputText = url.trim();
+
+    // Store the raw input for the AnalysisScreen header display
+    setAnalysisInput(inputText || fileName || '');
+
+    // Show the loading animation immediately — do NOT await Gemini first
     setAnalyzing(true);
+
+    // Detect input type and build the correct ProductInput object
+    const productInput = buildProductInput(inputText);
+
+    // Fire the Gemini SDK call in parallel with the animation
+    analyzeProduct(productInput)
+      .then((result) => {
+        /*
+         * Success — gemini.js now returns a validated JS object.
+         * Pretty-print it for the existing "Raw AI Response" display card.
+         * The score and recommendation are already parsed and ready.
+         */
+        setRawResponse(JSON.stringify(result, null, 2));
+        setAnalysisResult(null); // structured dashboard binding comes in Step 4
+        toast(
+          `✓ Gemini analysis complete — Score: ${result.purchaseScore}/100 · ${result.recommendation}`,
+          'success',
+          5000
+        );
+      })
+      .catch((err) => {
+        /*
+         * gemini.js throws descriptive Error objects for every failure mode.
+         * Map them to user-friendly toast messages and fall back to demo data.
+         */
+        console.warn('[MoneyLens]', err.message);
+
+        let friendlyMessage;
+        const msg = err.message ?? '';
+
+        if (msg.includes('API key') || msg.includes('MISSING_API_KEY')) {
+          friendlyMessage = '⚠️ Gemini API key not set. Check your .env file.';
+        } else if (msg.includes('Network') || msg.includes('network')) {
+          friendlyMessage = '⚠️ Network error — check your connection and try again.';
+        } else if (msg.includes('Rate limit') || msg.includes('RESOURCE_EXHAUSTED')) {
+          friendlyMessage = '⚠️ Rate limit reached — please wait a moment and retry.';
+        } else if (msg.includes('safety') || msg.includes('blocked')) {
+          friendlyMessage = '⚠️ Gemini blocked the request. Try a different product URL.';
+        } else if (msg.includes('requires at least one')) {
+          friendlyMessage = '⚠️ Please enter a product URL or description first.';
+        } else {
+          friendlyMessage = `⚠️ ${msg || 'Something went wrong'} — showing demo results.`;
+        }
+
+        toast(friendlyMessage, 'error', 6000);
+        setRawResponse(null);    // clear raw response
+        setAnalysisResult(null); // dashboard uses demoData as fallback
+      });
   };
 
+  /**
+   * Called by AnalysisScreen when its animation finishes (~4 s).
+   * By this point the Gemini promise has usually already resolved and stored
+   * its result in context. We just navigate to the dashboard.
+   */
   const handleAnalysisComplete = () => {
     setAnalyzing(false);
-    toast('Analysis complete — Smart Purchase Score: 82/100', 'success', 5000);
     navigate('/dashboard');
   };
 
   const handleFileChange = (e) => {
     if (e.target.files[0]) {
       setFileName(e.target.files[0].name);
-      // Trigger analysis on upload
-      setTimeout(() => setAnalyzing(true), 300);
+      // Trigger analysis on upload (slight delay for UX)
+      setTimeout(() => handleAnalyze(), 300);
     }
   };
 
@@ -342,8 +424,8 @@ export default function LandingPage() {
             >
               {[
                 { Icon: CheckCircle, text: 'Free, no account', color: '#22C55E' },
-                { Icon: Lock,        text: 'Nothing stored',   color: '#4F8EF7' },
-                { Icon: Zap,         text: 'Results in ~3s',   color: '#F59E0B' },
+                { Icon: Lock, text: 'Nothing stored', color: '#4F8EF7' },
+                { Icon: Zap, text: 'Results in ~3s', color: '#F59E0B' },
               ].map(({ Icon, text, color }) => (
                 <span key={text} className="flex items-center gap-1.5 text-xs text-[#4b5563]">
                   <Icon size={12} style={{ color }} />

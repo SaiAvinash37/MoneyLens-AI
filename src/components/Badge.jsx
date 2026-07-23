@@ -2,13 +2,13 @@
 import { motion } from 'framer-motion';
 
 const VARIANTS = {
-  green:  { bg: 'rgba(34,197,94,0.1)',   border: 'rgba(34,197,94,0.2)',   text: '#22C55E' },
-  orange: { bg: 'rgba(245,158,11,0.1)',  border: 'rgba(245,158,11,0.2)',  text: '#F59E0B' },
-  red:    { bg: 'rgba(239,68,68,0.1)',   border: 'rgba(239,68,68,0.2)',   text: '#EF4444' },
-  blue:   { bg: 'rgba(79,142,247,0.1)',  border: 'rgba(79,142,247,0.2)',  text: '#4F8EF7' },
-  gray:   { bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
-  purple: { bg: 'rgba(139,92,246,0.1)',  border: 'rgba(139,92,246,0.2)',  text: '#8B5CF6' },
-  cyan:   { bg: 'rgba(34,211,238,0.1)',  border: 'rgba(34,211,238,0.2)',  text: '#22d3ee' },
+  green: { bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.2)', text: '#22C55E' },
+  orange: { bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.2)', text: '#F59E0B' },
+  red: { bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.2)', text: '#EF4444' },
+  blue: { bg: 'rgba(79,142,247,0.1)', border: 'rgba(79,142,247,0.2)', text: '#4F8EF7' },
+  gray: { bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
+  purple: { bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)', text: '#8B5CF6' },
+  cyan: { bg: 'rgba(34,211,238,0.1)', border: 'rgba(34,211,238,0.2)', text: '#22d3ee' },
 };
 
 /**

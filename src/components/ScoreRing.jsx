@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SCORE_COLORS = {
-  great:  { stroke: '#22C55E', glow: 'rgba(34,197,94,0.35)',  text: '#22C55E', track: 'rgba(34,197,94,0.08)'  },
-  good:   { stroke: '#4F8EF7', glow: 'rgba(79,142,247,0.35)', text: '#4F8EF7', track: 'rgba(79,142,247,0.08)' },
-  fair:   { stroke: '#F59E0B', glow: 'rgba(245,158,11,0.35)', text: '#F59E0B', track: 'rgba(245,158,11,0.08)' },
-  poor:   { stroke: '#EF4444', glow: 'rgba(239,68,68,0.35)',  text: '#EF4444', track: 'rgba(239,68,68,0.08)'  },
+  great: { stroke: '#22C55E', glow: 'rgba(34,197,94,0.35)', text: '#22C55E', track: 'rgba(34,197,94,0.08)' },
+  good: { stroke: '#4F8EF7', glow: 'rgba(79,142,247,0.35)', text: '#4F8EF7', track: 'rgba(79,142,247,0.08)' },
+  fair: { stroke: '#F59E0B', glow: 'rgba(245,158,11,0.35)', text: '#F59E0B', track: 'rgba(245,158,11,0.08)' },
+  poor: { stroke: '#EF4444', glow: 'rgba(239,68,68,0.35)', text: '#EF4444', track: 'rgba(239,68,68,0.08)' },
 };
 
 function getScoreTheme(score) {

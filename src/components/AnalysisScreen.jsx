@@ -10,14 +10,14 @@ import {
 
 /* ── Analysis steps definition ───────────────────────────────────── */
 const STEPS = [
-  { id: 'fetch',       icon: Globe,       label: 'Fetching product page...',            duration: 350  },
-  { id: 'parse',       icon: Search,      label: 'Reading product information...',      duration: 400  },
-  { id: 'price',       icon: TrendingDown, label: 'Comparing historical prices...',     duration: 500  },
-  { id: 'dark',        icon: Shield,      label: 'Detecting dark patterns...',          duration: 500  },
-  { id: 'reviews',     icon: Star,        label: 'Reading thousands of customer reviews...', duration: 650 },
-  { id: 'lifespan',    icon: Clock,       label: 'Estimating product lifespan...',      duration: 450  },
-  { id: 'sustainable', icon: Leaf,        label: 'Finding sustainable alternatives...', duration: 500  },
-  { id: 'score',       icon: BarChart3,   label: 'Calculating Smart Purchase Score...', duration: 600  },
+  { id: 'fetch', icon: Globe, label: 'Fetching product page...', duration: 350 },
+  { id: 'parse', icon: Search, label: 'Reading product information...', duration: 400 },
+  { id: 'price', icon: TrendingDown, label: 'Comparing historical prices...', duration: 500 },
+  { id: 'dark', icon: Shield, label: 'Detecting dark patterns...', duration: 500 },
+  { id: 'reviews', icon: Star, label: 'Reading thousands of customer reviews...', duration: 650 },
+  { id: 'lifespan', icon: Clock, label: 'Estimating product lifespan...', duration: 450 },
+  { id: 'sustainable', icon: Leaf, label: 'Finding sustainable alternatives...', duration: 500 },
+  { id: 'score', icon: BarChart3, label: 'Calculating Smart Purchase Score...', duration: 600 },
 ];
 
 const TOTAL_DURATION = STEPS.reduce((s, st) => s + st.duration, 0); // ~3950ms
@@ -27,10 +27,10 @@ function parseProductHint(input) {
   if (!input) return { name: 'Sony WH-1000XM5 Headphones', retailer: 'Amazon', isDemo: true };
 
   const lower = input.toLowerCase();
-  if (lower.includes('amazon'))   return { retailer: 'Amazon',   name: 'Product from Amazon',   isDemo: false };
+  if (lower.includes('amazon')) return { retailer: 'Amazon', name: 'Product from Amazon', isDemo: false };
   if (lower.includes('flipkart')) return { retailer: 'Flipkart', name: 'Product from Flipkart', isDemo: false };
-  if (lower.includes('ebay'))     return { retailer: 'eBay',     name: 'Product from eBay',     isDemo: false };
-  if (lower.includes('walmart'))  return { retailer: 'Walmart',  name: 'Product from Walmart',  isDemo: false };
+  if (lower.includes('ebay')) return { retailer: 'eBay', name: 'Product from eBay', isDemo: false };
+  if (lower.includes('walmart')) return { retailer: 'Walmart', name: 'Product from Walmart', isDemo: false };
   return { retailer: 'Retailer', name: 'Product', isDemo: false };
 }
 
@@ -38,7 +38,7 @@ function parseProductHint(input) {
 function StepRow({ step, state }) {
   // state: 'pending' | 'active' | 'done'
   const Icon = step.icon;
-  const isDone   = state === 'done';
+  const isDone = state === 'done';
   const isActive = state === 'active';
 
   return (
@@ -116,9 +116,9 @@ function StepRow({ step, state }) {
  */
 export default function AnalysisScreen({ inputValue = '', onComplete }) {
   const [activeStep, setActiveStep] = useState(0);    // current running step index
-  const [doneSteps,  setDoneSteps]  = useState([]);   // array of completed step ids
-  const [progress,   setProgress]   = useState(0);    // 0–100
-  const [finished,   setFinished]   = useState(false);
+  const [doneSteps, setDoneSteps] = useState([]);   // array of completed step ids
+  const [progress, setProgress] = useState(0);    // 0–100
+  const [finished, setFinished] = useState(false);
   const calledRef = useRef(false);
 
   const hint = parseProductHint(inputValue);

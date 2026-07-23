@@ -4,20 +4,20 @@ import { Eye, GitFork, MessageSquare, Briefcase, Heart, Shield, Zap } from 'luci
 
 const LINKS = {
   Product: [
-    { label: 'Smart Purchase Score',   href: '/dashboard' },
+    { label: 'Smart Purchase Score', href: '/dashboard' },
     { label: 'Dark Pattern Detection', href: '/dashboard' },
     { label: 'AI Review Intelligence', href: '/dashboard' },
-    { label: 'Subscription Tracker',   href: '/subscriptions' },
+    { label: 'Subscription Tracker', href: '/subscriptions' },
   ],
   Company: [
-    { label: 'About',       href: '/about' },
+    { label: 'About', href: '/about' },
     { label: 'How It Works', href: '/about' },
-    { label: 'Mission',     href: '/about' },
+    { label: 'Mission', href: '/about' },
   ],
   Legal: [
-    { label: 'Privacy Policy',   href: '#' },
+    { label: 'Privacy Policy', href: '#' },
     { label: 'Terms of Service', href: '#' },
-    { label: 'Cookie Policy',    href: '#' },
+    { label: 'Cookie Policy', href: '#' },
   ],
 };
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { ToastProvider } from './components/Toast';
+import { AnalysisProvider } from './context/AnalysisContext';
 import Navbar from './components/Navbar';
 import LandingPage from './pages/LandingPage';
 import DashboardPage from './pages/DashboardPage';
@@ -71,12 +72,14 @@ function AnimatedRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <div className="min-h-screen" style={{ background: '#080f1c' }}>
-          <Navbar />
-          <AnimatedRoutes />
-        </div>
-      </ToastProvider>
+      <AnalysisProvider>
+        <ToastProvider>
+          <div className="min-h-screen" style={{ background: '#080f1c' }}>
+            <Navbar />
+            <AnimatedRoutes />
+          </div>
+        </ToastProvider>
+      </AnalysisProvider>
     </BrowserRouter>
   );
 }

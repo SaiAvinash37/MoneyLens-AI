@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 
 import { analysisData } from '../data/demoData';
+import { useAnalysis } from '../context/AnalysisContext';
 import ScoreRing from '../components/ScoreRing';
 import ScoreBar from '../components/ScoreBar';
 import Badge from '../components/Badge';
@@ -78,11 +79,11 @@ function CardHeader({ Icon, title, color = '#4F8EF7', badge, action }) {
 function SmartScoreCard({ data }) {
   const { total, status, breakdown, verdict } = data;
   const scoreData = [
-    { label: 'Price Fairness',    score: breakdown.priceFairness,   icon: '💰' },
-    { label: 'Review Quality',    score: breakdown.reviewQuality,   icon: '⭐' },
+    { label: 'Price Fairness', score: breakdown.priceFairness, icon: '💰' },
+    { label: 'Review Quality', score: breakdown.reviewQuality, icon: '⭐' },
     { label: 'Dark Pattern Risk', score: breakdown.darkPatternRisk, icon: '🛡️' },
-    { label: 'Sustainability',    score: breakdown.sustainability,  icon: '🌿' },
-    { label: 'Longevity',         score: breakdown.longevity,       icon: '⏳' },
+    { label: 'Sustainability', score: breakdown.sustainability, icon: '🌿' },
+    { label: 'Longevity', score: breakdown.longevity, icon: '⏳' },
   ];
   const radarData = scoreData.map(({ label, score }) => ({ subject: label.split(' ')[0], score }));
 
@@ -375,9 +376,9 @@ function ProsConsCard({ data }) {
 /* ── DARK PATTERN CARD ────────────────────────────────────────── */
 function DarkPatternCard({ data }) {
   const sevConfig = {
-    high:   { variant: 'red',    icon: <Flame size={11} />,         label: 'HIGH RISK'   },
-    medium: { variant: 'orange', icon: <AlertTriangle size={11} />, label: 'MEDIUM'      },
-    low:    { variant: 'gray',   icon: <Info size={11} />,           label: 'LOW'         },
+    high: { variant: 'red', icon: <Flame size={11} />, label: 'HIGH RISK' },
+    medium: { variant: 'orange', icon: <AlertTriangle size={11} />, label: 'MEDIUM' },
+    low: { variant: 'gray', icon: <Info size={11} />, label: 'LOW' },
   };
 
   return (
@@ -531,7 +532,16 @@ function SustainableCard({ product, alt }) {
 /* ── MAIN DASHBOARD PAGE ──────────────────────────────────────── */
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { product, smartPurchaseScore, priceFairness, reviewIntelligence, darkPatterns, sustainableAlternative, sustainability, longevity } = analysisData;
+  const { analysisResult, rawResponse } = useAnalysis();
+
+  /**
+   * Use real Gemini data when available; fall back to demoData transparently.
+   * This means every card renders identically whether data is live or mocked.
+   */
+  const data = analysisResult ?? analysisData;
+  const isLiveData = !!(analysisResult || rawResponse);
+
+  const { product, smartPurchaseScore, priceFairness, reviewIntelligence, darkPatterns, sustainableAlternative, sustainability, longevity } = data;
 
   return (
     <div className="min-h-screen bg-[#080f1c]">
@@ -554,7 +564,9 @@ export default function DashboardPage() {
             <span className="text-[#64748b] text-xs truncate">{product.name}</span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <span className="text-[#374151] text-xs hidden sm:block">2.1s · Gemini AI</span>
+            <span className="text-[#374151] text-xs hidden sm:block">
+              {isLiveData ? 'Live · Gemini AI' : 'Demo · Gemini AI'}
+            </span>
             <button
               id="back-to-home-btn"
               onClick={() => navigate('/')}
@@ -582,11 +594,44 @@ export default function DashboardPage() {
               <p className="text-[#374151] text-sm">50+ signals analyzed · AI-powered insights</p>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="blue" icon={<Zap size={10} />}>Gemini AI</Badge>
-              <Badge variant="green" icon={<Clock size={10} />}>2.1s</Badge>
+              <Badge variant="blue" icon={<Zap size={10} />}>{isLiveData ? 'Gemini AI · Live' : 'Gemini AI · Demo'}</Badge>
+              <Badge variant="green" icon={<Clock size={10} />}>~4s</Badge>
             </div>
           </div>
         </motion.div>
+
+        {/* ── Raw AI Response card (visible only when Gemini returns real data) ── */}
+        {rawResponse && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="mb-5"
+          >
+            <Card>
+              <CardHeader
+                Icon={Brain}
+                title="Raw Gemini AI Response"
+                color="#8B5CF6"
+                badge={<Badge variant="purple"><Zap size={10} className="inline mr-1" />Live · gemini-2.0-flash</Badge>}
+              />
+              <div className="p-5">
+                {/* Scrollable pre block styled to match the dark card theme */}
+                <div
+                  className="rounded-xl overflow-auto max-h-80"
+                  style={{ background: 'rgba(8,15,28,0.7)', border: '1px solid #1a2840' }}
+                >
+                  <pre className="p-4 text-xs text-[#64748b] leading-relaxed font-mono whitespace-pre-wrap break-words">
+                    {rawResponse}
+                  </pre>
+                </div>
+                <p className="mt-3 text-[11px] text-[#374151]">
+                  Raw response exactly as returned by Gemini · JSON parsing coming in Step 3
+                </p>
+              </div>
+            </Card>
+          </motion.div>
+        )}
 
         {/* Main grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -615,9 +660,9 @@ export default function DashboardPage() {
               <div className="p-5 space-y-3">
                 {[
                   { label: 'Carbon Footprint', value: sustainability.carbonFootprint, icon: '💨' },
-                  { label: 'Recyclability',    value: sustainability.recyclability,  icon: '♻️' },
-                  { label: 'Repairability',    value: `${sustainability.repairability}/10`,  icon: '🔧' },
-                  { label: 'Lifespan',         value: sustainability.expectedLifespan,  icon: '⏳' },
+                  { label: 'Recyclability', value: sustainability.recyclability, icon: '♻️' },
+                  { label: 'Repairability', value: `${sustainability.repairability}/10`, icon: '🔧' },
+                  { label: 'Lifespan', value: sustainability.expectedLifespan, icon: '⏳' },
                 ].map(({ label, value, icon }) => (
                   <div key={label} className="flex items-center justify-between py-2 border-b border-[#1a2840] last:border-0">
                     <span className="text-[#374151] text-xs flex items-center gap-2">{icon} {label}</span>

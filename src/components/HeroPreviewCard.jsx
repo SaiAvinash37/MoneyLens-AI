@@ -5,14 +5,14 @@ import { Shield, CheckCircle, AlertTriangle, Leaf, Star, TrendingDown } from 'lu
 import ScoreRing from './ScoreRing';
 
 const miniScores = [
-  { label: 'Price Fairness',   score: 74, color: '#F59E0B' },
-  { label: 'Review Quality',   score: 88, color: '#22C55E' },
-  { label: 'Dark Pattern Risk',score: 62, color: '#F59E0B' },
-  { label: 'Sustainability',   score: 71, color: '#4F8EF7' },
+  { label: 'Price Fairness', score: 74, color: '#F59E0B' },
+  { label: 'Review Quality', score: 88, color: '#22C55E' },
+  { label: 'Dark Pattern Risk', score: 62, color: '#F59E0B' },
+  { label: 'Sustainability', score: 71, color: '#4F8EF7' },
 ];
 
 const detectedPatterns = [
-  { label: 'Fake Urgency',   sev: 'high' },
+  { label: 'Fake Urgency', sev: 'high' },
   { label: 'Inflated Price', sev: 'medium' },
 ];
 
