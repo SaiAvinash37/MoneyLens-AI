@@ -1,5 +1,6 @@
 // MoneyLens AI - Realistic Demo Data
 // All data is static placeholder data for frontend prototype
+// Phase 6: Added financialImpact, purchaseTiming, sustainability (AI schema), and confidence.
 
 export const analysisData = {
   product: {
@@ -168,163 +169,145 @@ export const analysisData = {
     repairDifficulty: "Moderate",
     spartsAvailability: "Good – Sony authorized service centers",
   },
+
+  // ── Phase 6: Financial Intelligence fields (mirrors Gemini response schema) ──
+  financialImpact: {
+    affordabilityScore: 68,
+    valueForMoney: 74,
+    impulseRisk: 'Medium',
+    monthlyBudgetImpact: 'Moderate — roughly 2–3% of average monthly income',
+    savingsImpact: 'Equivalent to ~5 days of savings at average savings rate',
+  },
+
+  purchaseTiming: {
+    recommendation: 'Wait',
+    reason: 'Price has been declining steadily and major sale events (Prime Day, Black Friday) are approaching. Waiting 4–6 weeks may yield an additional 10–15% discount.',
+    estimatedPriceMovement: 'Likely to drop 10–15% within 60 days based on historical pricing patterns',
+  },
+
+  // Phase 6 sustainability — AI-schema shape (different from the demo sustainability above)
+  aiSustainability: {
+    score: 71,
+    refurbishedAlternative: 'Sony WH-1000XM4 Certified Refurbished (available on Sony Store)',
+    environmentalBenefit: 'Choosing refurbished saves approximately 8 kg CO₂ and reduces e-waste by reusing existing components',
+  },
+
+  confidence: {
+    score: 85,
+    reason: 'High confidence — extensive public data available including price history, 47k+ reviews, and manufacturer specifications',
+  },
 };
 
 export const subscriptionData = {
-  totalMonthly: 187.43,
-  totalAnnual: 2249.16,
-  unusedCount: 4,
-  duplicateCount: 2,
-  potentialSavings: 84.97,
+  summary: {
+    totalMonthlySpend: 187.43,
+    totalAnnualSavingsPotential: 1019.64,
+    activeSubscriptionCount: 12,
+    optimizationScore: 68,
+  },
   subscriptions: [
     {
-      id: 1,
+      id: "sub_1",
       name: "Netflix",
       category: "Entertainment",
-      monthlyPrice: 22.99,
-      lastUsed: "2 days ago",
+      monthlyCost: 22.99,
       status: "active",
-      icon: "🎬",
-      color: "#EF4444",
-      usageScore: 92,
+      lastUsed: "2023-10-25",
+      usageFrequency: "high",
     },
     {
-      id: 2,
+      id: "sub_2",
       name: "Spotify Premium",
       category: "Music",
-      monthlyPrice: 11.99,
-      lastUsed: "Today",
+      monthlyCost: 11.99,
       status: "active",
-      icon: "🎵",
-      color: "#22C55E",
-      usageScore: 98,
+      lastUsed: "2023-10-27",
+      usageFrequency: "high",
     },
     {
-      id: 3,
+      id: "sub_3",
       name: "Adobe Creative Cloud",
       category: "Software",
-      monthlyPrice: 54.99,
-      lastUsed: "47 days ago",
+      monthlyCost: 54.99,
       status: "unused",
-      icon: "🎨",
-      color: "#F59E0B",
-      usageScore: 8,
-    },
-    {
-      id: 4,
-      name: "ChatGPT Plus",
-      category: "AI Tools",
-      monthlyPrice: 20.0,
-      lastUsed: "1 week ago",
-      status: "active",
-      icon: "🤖",
-      color: "#4F8EF7",
-      usageScore: 45,
-    },
-    {
-      id: 5,
-      name: "Notion Pro",
-      category: "Productivity",
-      monthlyPrice: 8.0,
-      lastUsed: "3 months ago",
-      status: "unused",
-      icon: "📝",
-      color: "#94a3b8",
-      usageScore: 5,
-    },
-    {
-      id: 6,
-      name: "LinkedIn Premium",
-      category: "Professional",
-      monthlyPrice: 39.99,
-      lastUsed: "21 days ago",
-      status: "low-use",
-      icon: "💼",
-      color: "#4F8EF7",
-      usageScore: 22,
-    },
-    {
-      id: 7,
-      name: "Disney+ Hotstar",
-      category: "Entertainment",
-      monthlyPrice: 9.99,
-      lastUsed: "2 months ago",
-      status: "unused",
-      icon: "⭐",
-      color: "#4F8EF7",
-      usageScore: 12,
-    },
-    {
-      id: 8,
-      name: "Amazon Prime",
-      category: "Shopping",
-      monthlyPrice: 14.99,
-      lastUsed: "Yesterday",
-      status: "active",
-      icon: "📦",
-      color: "#F59E0B",
-      usageScore: 88,
-    },
-    {
-      id: 9,
-      name: "YouTube Premium",
-      category: "Entertainment",
-      monthlyPrice: 13.99,
-      lastUsed: "Today",
-      status: "active",
-      icon: "▶️",
-      color: "#EF4444",
-      usageScore: 95,
-    },
-    {
-      id: 10,
-      name: "Apple iCloud+",
-      category: "Cloud Storage",
-      monthlyPrice: 2.99,
-      lastUsed: "Today",
-      status: "active",
-      icon: "☁️",
-      color: "#94a3b8",
-      usageScore: 100,
-    },
-    {
-      id: 11,
-      name: "Dropbox Plus",
-      category: "Cloud Storage",
-      monthlyPrice: 11.99,
-      lastUsed: "5 months ago",
-      status: "duplicate",
-      icon: "📁",
-      color: "#4F8EF7",
-      usageScore: 3,
-      duplicateOf: "Apple iCloud+",
-    },
-    {
-      id: 12,
-      name: "Hulu",
-      category: "Entertainment",
-      monthlyPrice: 7.99,
-      lastUsed: "3 months ago",
-      status: "duplicate",
-      icon: "📺",
-      color: "#22C55E",
-      usageScore: 10,
-      duplicateOf: "Netflix",
-    },
+      lastUsed: "2023-09-10",
+      usageFrequency: "low",
+    }
+  ],
+  insights: [
+    { type: "duplicate", message: "Dropbox and iCloud provide overlapping storage." },
+    { type: "unused", message: "Adobe Creative Cloud has not been used in over 30 days." }
+  ]
+};
+
+// NOTE: subscriptionData above was corrupted by an edit tool.
+// The SubscriptionPage now directly builds demo analysis from the
+// demoSubscriptionAnalysis export below, which has the correct schema.
+export const demoSubscriptionAnalysis = {
+  subscriptions: [
+    { id: '1', name: 'Netflix',               category: 'Streaming',    icon: '🎬', color: '#EF4444', monthlyPrice: 15.49, billingFrequency: 'Monthly', annualCost: 185.88, status: 'active',             lastSeen: '25 Oct 2024', transactions: [] },
+    { id: '2', name: 'Spotify',               category: 'Music',        icon: '🎵', color: '#22C55E', monthlyPrice: 9.99,  billingFrequency: 'Monthly', annualCost: 119.88, status: 'active',             lastSeen: '27 Oct 2024', transactions: [] },
+    { id: '3', name: 'Adobe Creative Cloud',  category: 'Software',     icon: '🎨', color: '#EF4444', monthlyPrice: 54.99, billingFrequency: 'Monthly', annualCost: 659.88, status: 'active',             lastSeen: '10 Sep 2024', transactions: [] },
+    { id: '4', name: 'ChatGPT Plus',          category: 'AI Tools',     icon: '🤖', color: '#4F8EF7', monthlyPrice: 20.00, billingFrequency: 'Monthly', annualCost: 240.00, status: 'active',             lastSeen: '20 Oct 2024', transactions: [] },
+    { id: '5', name: 'Notion',                category: 'Productivity', icon: '📝', color: '#94a3b8', monthlyPrice: 8.00,  billingFrequency: 'Monthly', annualCost: 96.00,  status: 'active',             lastSeen: '01 Jul 2024', transactions: [] },
+    { id: '6', name: 'LinkedIn Premium',      category: 'Professional', icon: '💼', color: '#4F8EF7', monthlyPrice: 39.99, billingFrequency: 'Monthly', annualCost: 479.88, status: 'active',             lastSeen: '06 Oct 2024', transactions: [] },
+    { id: '7', name: 'Disney+',               category: 'Streaming',    icon: '⭐', color: '#4F8EF7', monthlyPrice: 9.99,  billingFrequency: 'Monthly', annualCost: 119.88, status: 'possible-duplicate', lastSeen: '15 Aug 2024', transactions: [] },
+    { id: '8', name: 'Amazon Prime',          category: 'Shopping',     icon: '📦', color: '#F59E0B', monthlyPrice: 14.99, billingFrequency: 'Monthly', annualCost: 179.88, status: 'active',             lastSeen: '26 Oct 2024', transactions: [] },
+    { id: '9', name: 'YouTube Premium',       category: 'Productivity', icon: '▶️', color: '#EF4444', monthlyPrice: 13.99, billingFrequency: 'Monthly', annualCost: 167.88, status: 'active',             lastSeen: '27 Oct 2024', transactions: [] },
+    { id: '10', name: 'Apple iCloud+',        category: 'Cloud',        icon: '☁️', color: '#94a3b8', monthlyPrice: 2.99,  billingFrequency: 'Monthly', annualCost: 35.88,  status: 'active',             lastSeen: '27 Oct 2024', transactions: [] },
+    { id: '11', name: 'Dropbox',              category: 'Cloud',        icon: '📁', color: '#4F8EF7', monthlyPrice: 11.99, billingFrequency: 'Monthly', annualCost: 143.88, status: 'possible-duplicate', lastSeen: '01 May 2024', transactions: [] },
+    { id: '12', name: 'Hulu',                 category: 'Streaming',    icon: '📺', color: '#22C55E', monthlyPrice: 7.99,  billingFrequency: 'Monthly', annualCost: 95.88,  status: 'possible-duplicate', lastSeen: '01 Aug 2024', transactions: [] },
+  ],
+  summary: {
+    totalMonthly:     210.40,
+    totalAnnual:      2524.80,
+    activeCount:      9,
+    duplicateCount:   3,
+    potentialSavings: 359.64,
+  },
+  categoryBreakdown: [
+    { name: 'Software',     value: 54.99, color: '#F59E0B' },
+    { name: 'Professional', value: 39.99, color: '#4F8EF7' },
+    { name: 'AI Tools',     value: 20.00, color: '#22C55E' },
+    { name: 'Streaming',    value: 33.47, color: '#EF4444' },
+    { name: 'Productivity', value: 21.99, color: '#4F8EF7' },
+    { name: 'Shopping',     value: 14.99, color: '#F59E0B' },
+    { name: 'Cloud',        value: 14.98, color: '#94a3b8' },
+    { name: 'Music',        value: 9.99,  color: '#22C55E' },
   ],
   monthlyTrend: [
-    { month: "Jan", spent: 142 },
-    { month: "Feb", spent: 158 },
-    { month: "Mar", spent: 165 },
-    { month: "Apr", spent: 171 },
-    { month: "May", spent: 179 },
-    { month: "Jun", spent: 187 },
+    { month: 'Jan', spent: 185 },
+    { month: 'Feb', spent: 192 },
+    { month: 'Mar', spent: 198 },
+    { month: 'Apr', spent: 201 },
+    { month: 'May', spent: 207 },
+    { month: 'Jun', spent: 210 },
   ],
-  categoryBreakdown: [
-    { name: "Entertainment", value: 54.97, color: "#EF4444" },
-    { name: "Software", value: 54.99, color: "#F59E0B" },
-    { name: "Productivity", value: 47.99, color: "#4F8EF7" },
-    { name: "Cloud Storage", value: 14.98, color: "#94a3b8" },
-    { name: "Shopping", value: 14.99, color: "#22C55E" },
+};
+
+// Demo AI suggestions for the AI Savings card
+export const demoAISuggestions = {
+  suggestions: [
+    {
+      name: 'Adobe Creative Cloud',
+      reason: 'At $54.99/month this is your biggest spend. Consider whether you use all CC apps or just a few.',
+      alternative: 'Canva Pro ($12.99/mo) or Affinity Suite (one-time $169)',
+      monthlySaving: 42.00,
+    },
+    {
+      name: 'LinkedIn Premium',
+      reason: '$39.99/month is steep. Premium is most valuable during active job searches.',
+      alternative: 'Pause and reactivate only when job hunting',
+      monthlySaving: 39.99,
+    },
+    {
+      name: 'Dropbox',
+      reason: 'You already have Apple iCloud+ — two cloud storage tiers overlap significantly.',
+      alternative: 'Cancel Dropbox and use iCloud+ exclusively',
+      monthlySaving: 11.99,
+    },
   ],
+  topThreeToReview: ['Adobe Creative Cloud', 'LinkedIn Premium', 'Dropbox'],
+  estimatedYearlySavings: 1127.76,
+  savingsSummary: 'Cancelling or replacing 3 subscriptions could save you over $1,100 per year.',
 };

@@ -20,6 +20,17 @@ import ScoreRing from '../components/ScoreRing';
 import ScoreBar from '../components/ScoreBar';
 import Badge from '../components/Badge';
 import Footer from '../components/Footer';
+import {
+  AffordabilityScoreCard,
+  ValueForMoneyCard,
+  ImpulseRiskCard,
+  PurchaseTimingCard,
+  AISustainabilityCard,
+  AIConfidenceCard,
+} from '../components/FinancialIntelligenceCards';
+import { FinancialIntelligenceSkeleton } from '../components/Skeleton';
+import MoneyRegretMeter from '../components/MoneyRegretMeter';
+import { calculateRegret } from '../utils/regretCalculator';
 
 /* ── Shared animation ──────────────────────────────────────────── */
 const fadeUp = {
@@ -532,7 +543,7 @@ function SustainableCard({ product, alt }) {
 /* ── MAIN DASHBOARD PAGE ──────────────────────────────────────── */
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { analysisResult, rawResponse } = useAnalysis();
+  const { analysisResult, rawResponse, isAnalyzing } = useAnalysis();
 
   /**
    * Use real Gemini data when available; fall back to demoData transparently.
@@ -540,6 +551,35 @@ export default function DashboardPage() {
    */
   const data = analysisResult ?? analysisData;
   const isLiveData = !!(analysisResult || rawResponse);
+
+  /**
+   * Financial Intelligence data — normalise Gemini vs demo shape.
+   *
+   * Live Gemini response:  data.financialImpact, data.purchaseTiming,
+   *                        data.sustainability, data.confidence
+   * Demo fallback:         data.financialImpact, data.purchaseTiming,
+   *                        data.aiSustainability, data.confidence
+   *
+   * We always resolve to a consistent set of variables passed to the cards.
+   */
+  const financialImpact  = data.financialImpact  ?? {};
+  const purchaseTiming   = data.purchaseTiming   ?? {};
+  // Live Gemini uses `sustainability`; demo uses `aiSustainability` (to avoid
+  // collision with the existing demo sustainability object that has a different schema).
+  const aiSustainability = analysisResult
+    ? (analysisResult.sustainability ?? {})
+    : (data.aiSustainability ?? {});
+  const confidence       = data.confidence       ?? {};
+  // The valueForMoney explanation comes from the top-level summary (Gemini provides
+  // it there; demo has no separate field, so we leave it empty).
+  const valueExplanation = data.summary ?? '';
+
+  /**
+   * Money Regret Meter — pure client-side calculation.
+   * calculateRegret() lives entirely in src/utils/regretCalculator.js.
+   * We pass the already-normalised financial data objects.
+   */
+  const regretResult = calculateRegret({ financialImpact, purchaseTiming, aiSustainability });
 
   const { product, smartPurchaseScore, priceFairness, reviewIntelligence, darkPatterns, sustainableAlternative, sustainability, longevity } = data;
 
@@ -705,6 +745,46 @@ export default function DashboardPage() {
         {/* Sustainable alternative — full width */}
         <div className="mt-5">
           <SustainableCard product={product} alt={sustainableAlternative} />
+        </div>
+
+        {/* ───────────────────────────────────────────────────────────
+             FINANCIAL INTELLIGENCE SECTION
+        ────────────────────────────────────────────────────────── */}
+        <div className="mt-8">
+          {/* Section header */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.45 }}
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5"
+          >
+            <div>
+              <h2 className="text-lg font-bold text-white mb-0.5">Financial Intelligence</h2>
+              <p className="text-[#374151] text-sm">AI-powered financial signals for smarter decisions</p>
+            </div>
+            <Badge variant="blue" icon={<Zap size={10} />}>
+              {isLiveData ? 'Gemini AI · Live' : 'Gemini AI · Demo'}
+            </Badge>
+          </motion.div>
+
+          {/* Skeleton while analyzing */}
+          {isAnalyzing ? (
+            <FinancialIntelligenceSkeleton />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <AffordabilityScoreCard data={financialImpact} />
+              <ValueForMoneyCard data={financialImpact} explanation={valueExplanation} />
+              <ImpulseRiskCard data={financialImpact} />
+              <PurchaseTimingCard data={purchaseTiming} />
+              <AISustainabilityCard data={aiSustainability} />
+              <AIConfidenceCard data={confidence} />
+              {/* Money Regret Meter — spans full width on the 7th slot */}
+              <div className="sm:col-span-2 lg:col-span-3">
+                <MoneyRegretMeter regretResult={regretResult} />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* CTA strip */}

@@ -108,6 +108,67 @@ export function GenericCardSkeleton({ lines = 3, hasHeader = true }) {
   );
 }
 
+/* ── Score ring + text skeleton (Affordability / Confidence) ─────── */
+export function ScoreRingCardSkeleton() {
+  return (
+    <SkeletonShell>
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1a2840]">
+        <Shimmer className="w-8 h-8" rounded="rounded-lg" />
+        <Shimmer className="w-44 h-4" />
+        <Shimmer className="w-20 h-6 ml-auto" rounded="rounded-full" />
+      </div>
+      <div className="p-6 flex flex-col items-center gap-5">
+        <Shimmer className="w-32 h-32" rounded="rounded-full" />
+        <div className="w-full space-y-3">
+          <Shimmer className="w-full h-10" rounded="rounded-xl" />
+          <Shimmer className="w-full h-10" rounded="rounded-xl" />
+        </div>
+      </div>
+    </SkeletonShell>
+  );
+}
+
+/* ── Badge hero skeleton (Impulse Risk / Purchase Timing) ────────── */
+export function BadgeHeroCardSkeleton() {
+  return (
+    <SkeletonShell>
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1a2840]">
+        <Shimmer className="w-8 h-8" rounded="rounded-lg" />
+        <Shimmer className="w-36 h-4" />
+        <Shimmer className="w-16 h-6 ml-auto" rounded="rounded-full" />
+      </div>
+      <div className="p-6 flex flex-col items-center gap-5">
+        <Shimmer className="w-20 h-20" rounded="rounded-2xl" />
+        <Shimmer className="w-32 h-6" />
+        <Shimmer className="w-40 h-7" rounded="rounded-full" />
+        <Shimmer className="w-full h-12" rounded="rounded-xl" />
+      </div>
+    </SkeletonShell>
+  );
+}
+
+/* ── Financial intelligence section skeleton (6 cards) ───────────── */
+export function FinancialIntelligenceSkeleton() {
+  return (
+    <div className="space-y-5">
+      {/* Section label */}
+      <div className="flex items-center gap-3">
+        <Shimmer className="w-48 h-5" />
+        <Shimmer className="w-20 h-5" rounded="rounded-full" />
+      </div>
+      {/* 3-column grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <ScoreRingCardSkeleton />
+        <GenericCardSkeleton lines={4} />
+        <BadgeHeroCardSkeleton />
+        <BadgeHeroCardSkeleton />
+        <GenericCardSkeleton lines={4} />
+        <GenericCardSkeleton lines={4} />
+      </div>
+    </div>
+  );
+}
+
 /* ── Dashboard grid skeleton (full page skeleton) ────────────────── */
 export function DashboardSkeleton() {
   return (
@@ -170,6 +231,45 @@ export function SubCardSkeleton() {
           <Shimmer className="w-6 h-2.5" />
         </div>
         <Shimmer className="w-full h-1.5" rounded="rounded-full" />
+      </div>
+    </div>
+  );
+}
+/* ── AI Subscription Suggestions skeleton ────────────────────────── */
+export function AISuggestionsSkeleton() {
+  return (
+    <div
+      className="rounded-2xl overflow-hidden"
+      style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid rgba(139,92,246,0.2)' }}
+    >
+      {/* Header */}
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1a2840]">
+        <Shimmer className="w-8 h-8" rounded="rounded-lg" />
+        <Shimmer className="w-48 h-4" />
+        <Shimmer className="w-20 h-5 ml-auto" rounded="rounded-full" />
+      </div>
+      {/* Hero */}
+      <div className="px-6 py-5 border-b border-[#1a2840]">
+        <Shimmer className="w-32 h-3 mb-2" />
+        <Shimmer className="w-24 h-8 mb-1" />
+        <Shimmer className="w-72 h-3" />
+      </div>
+      {/* Suggestions */}
+      <div className="p-6 space-y-4">
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="flex items-start gap-4 p-4 rounded-xl"
+            style={{ background: 'rgba(8,15,28,0.6)', border: '1px solid #1a2840' }}
+          >
+            <Shimmer className="w-8 h-8 shrink-0" rounded="rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Shimmer className="w-40 h-4" />
+              <Shimmer className="w-full h-3" />
+              <Shimmer className="w-3/4 h-3" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

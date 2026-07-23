@@ -1,54 +1,135 @@
-// Subscription Leak Tracker v2 — Premium drag-and-drop styled upload, animated scan
-import { useState, useRef, useCallback, useEffect } from 'react';
+/**
+ * SubscriptionPage.jsx – Phase 7: Subscription Leak Detector
+ * ─────────────────────────────────────────────────────────────────
+ * Phases:  upload → scanning → results
+ *
+ * Real PDF path:   file → pdfExtractor → subscriptionDetector
+ *                        → subscriptionAnalyzer → geminiSubscriptionService
+ * Demo path:       loads demoSubscriptionAnalysis + demoAISuggestions directly
+ *
+ * React components contain ZERO business logic — all logic lives in
+ * the service modules under src/services/.
+ */
+
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload, TrendingDown, AlertTriangle, CheckCircle, XCircle,
   DollarSign, CreditCard, Repeat, Zap, Filter,
-  Clock, ArrowRight, Trash2, CloudUpload, Loader2,
-  ChevronRight, RefreshCw
+  Clock, Trash2, CloudUpload, Loader2,
+  RefreshCw, Search, Sparkles, Brain,
+  ChevronRight, ArrowUpRight,
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 
-import { subscriptionData } from '../data/demoData';
+import { demoSubscriptionAnalysis, demoAISuggestions } from '../data/demoData';
 import Badge from '../components/Badge';
 import ScoreRing from '../components/ScoreRing';
 import AnimatedCounter from '../components/AnimatedCounter';
 import Footer from '../components/Footer';
 
-/* ── Status config ──────────────────────────────────────────────── */
-const STATUS = {
-  active: { variant: 'green', label: 'Active', dot: '#22C55E' },
-  'low-use': { variant: 'orange', label: 'Low Use', dot: '#F59E0B' },
-  unused: { variant: 'red', label: 'Unused', dot: '#EF4444' },
-  duplicate: { variant: 'purple', label: 'Duplicate', dot: '#8B5CF6' },
+import { extractPdfText } from '../services/pdfExtractor';
+import { detectSubscriptions } from '../services/subscriptionDetector';
+import { analyzeSubscriptions } from '../services/subscriptionAnalyzer';
+import { getAISavingsSuggestions } from '../services/geminiSubscriptionService';
+
+/* ── Animation preset ───────────────────────────────────────────── */
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  visible: (d = 0) => ({
+    opacity: 1, y: 0,
+    transition: { duration: 0.5, delay: d, ease: [0.4, 0, 0.2, 1] },
+  }),
 };
 
-/* ── Scan progress component ────────────────────────────────────── */
-function ScanOverlay({ onComplete }) {
-  const [progress, setProgress] = useState(0);
-  const [stepIdx, setStepIdx] = useState(0);
-  const STEPS = [
-    'Parsing statement structure...',
-    'Identifying recurring charges...',
-    'Detecting duplicates...',
-    'Calculating annual spend...',
-    'Analysis complete ✓',
-  ];
+/* ── Chart colors ───────────────────────────────────────────────── */
+const PIE_COLORS = ['#4F8EF7', '#22C55E', '#F59E0B', '#8B5CF6', '#EF4444', '#94a3b8', '#ec4899', '#06b6d4'];
 
-  useEffect(() => {
-    const pInterval = setInterval(() => {
-      setProgress(p => {
-        if (p >= 100) { clearInterval(pInterval); setTimeout(onComplete, 500); return 100; }
-        return p + 1.8;
-      });
-    }, 35);
-    const sInterval = setInterval(() => setStepIdx(s => Math.min(s + 1, STEPS.length - 1)), 400);
-    return () => { clearInterval(pInterval); clearInterval(sInterval); };
-  }, [onComplete]);
+/* ── Category filter options ────────────────────────────────────── */
+const CATEGORY_FILTERS = [
+  { key: 'all',          label: 'All'          },
+  { key: 'Streaming',    label: 'Streaming'    },
+  { key: 'Music',        label: 'Music'        },
+  { key: 'Software',     label: 'Software'     },
+  { key: 'Gaming',       label: 'Gaming'       },
+  { key: 'Productivity', label: 'Productivity' },
+  { key: 'AI Tools',     label: 'AI Tools'     },
+  { key: 'Cloud',        label: 'Cloud'        },
+  { key: 'Other',        label: 'Other'        },
+];
 
+/* ── Status badge config ────────────────────────────────────────── */
+const STATUS_CFG = {
+  'active':             { variant: 'green',  label: 'Active',             dot: '#22C55E' },
+  'possible-duplicate': { variant: 'purple', label: 'Possible Duplicate', dot: '#8B5CF6' },
+  'unknown':            { variant: 'gray',   label: 'Unknown',            dot: '#94a3b8' },
+};
+
+/* ── Error display config ───────────────────────────────────────── */
+const ERROR_MESSAGES = {
+  INVALID_FILE:       { title: 'Unsupported File',      body: 'Please upload a PDF bank statement.' },
+  PASSWORD_PROTECTED: { title: 'Password Protected',    body: 'Unlock the PDF before uploading.' },
+  EMPTY_PDF:          { title: 'No Text Found',         body: 'This PDF may be image-based. Export a text PDF from your bank.' },
+  EXTRACTION_FAILED:  { title: 'Could Not Read File',   body: 'The PDF could not be parsed. Try another file.' },
+  NO_SUBSCRIPTIONS:   { title: 'No Subscriptions Found',body: 'No recurring subscription payments were detected in this statement.' },
+  default:            { title: 'Something Went Wrong',  body: 'Please try again or use the demo data.' },
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   SUB-COMPONENTS
+═══════════════════════════════════════════════════════════════ */
+
+/* ── Custom tooltip for Recharts ────────────────────────────────── */
+function CustomPieTip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl px-3 py-2 text-xs" style={{ background: '#0d1526', border: '1px solid #1a2840' }}>
+      <p className="text-white font-bold">{payload[0].name}</p>
+      <p className="text-[#4F8EF7]">${payload[0].value?.toFixed(2)}/mo</p>
+    </div>
+  );
+}
+
+/* ── Error card ─────────────────────────────────────────────────── */
+function ErrorCard({ error, onRetry }) {
+  const cfg = ERROR_MESSAGES[error?.code] ?? ERROR_MESSAGES.default;
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="max-w-md mx-auto text-center"
+    >
+      <div
+        className="rounded-2xl p-10"
+        style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid rgba(239,68,68,0.2)' }}
+      >
+        <div
+          className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6"
+          style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}
+        >
+          <XCircle size={28} className="text-[#EF4444]" />
+        </div>
+        <h3 className="text-white font-bold text-lg mb-2">{cfg.title}</h3>
+        <p className="text-[#374151] text-sm mb-6">{cfg.body}</p>
+        <motion.button
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          onClick={onRetry}
+          className="px-6 py-3 rounded-xl font-semibold text-sm text-white"
+          style={{ background: 'linear-gradient(90deg, #4F8EF7, #3570d4)', boxShadow: '0 0 20px rgba(79,142,247,0.25)' }}
+        >
+          Try Again
+        </motion.button>
+      </div>
+    </motion.div>
+  );
+}
+
+/* ── Scan progress overlay ──────────────────────────────────────── */
+function ScanOverlay({ steps, currentStep, progress }) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.97 }}
@@ -57,10 +138,9 @@ function ScanOverlay({ onComplete }) {
       className="max-w-md mx-auto"
     >
       <div
-        className="relative rounded-2xl p-10 text-center scan-animation overflow-hidden inset-highlight"
+        className="relative rounded-2xl p-10 text-center overflow-hidden inset-highlight"
         style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid #1a2840' }}
       >
-        {/* Animated icon */}
         <motion.div
           animate={{ scale: [1, 1.08, 1] }}
           transition={{ duration: 1.5, repeat: Infinity }}
@@ -71,7 +151,7 @@ function ScanOverlay({ onComplete }) {
         </motion.div>
 
         <h3 className="text-white font-bold text-lg mb-2">Scanning Statement</h3>
-        <p className="text-[#374151] text-sm mb-8">Our AI is analyzing your transactions...</p>
+        <p className="text-[#374151] text-sm mb-8">Analyzing your transactions with AI...</p>
 
         {/* Progress bar */}
         <div className="h-2 rounded-full overflow-hidden mb-4" style={{ background: 'rgba(26,40,64,0.8)' }}>
@@ -82,7 +162,7 @@ function ScanOverlay({ onComplete }) {
               boxShadow: '0 0 12px rgba(79,142,247,0.5)',
             }}
             animate={{ width: `${progress}%` }}
-            transition={{ ease: 'linear' }}
+            transition={{ ease: 'linear', duration: 0.15 }}
           />
         </div>
 
@@ -93,19 +173,19 @@ function ScanOverlay({ onComplete }) {
 
         {/* Step log */}
         <div className="space-y-2 text-left">
-          {STEPS.slice(0, stepIdx + 1).map((s, i) => (
+          {steps.slice(0, currentStep + 1).map((step, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, x: -8 }}
               animate={{ opacity: 1, x: 0 }}
               className="flex items-center gap-2 text-xs"
             >
-              {i < stepIdx ? (
+              {i < currentStep ? (
                 <CheckCircle size={13} className="text-[#22C55E] shrink-0" />
               ) : (
                 <Loader2 size={13} className="text-[#4F8EF7] shrink-0 animate-spin" />
               )}
-              <span className={i === stepIdx ? 'text-[#94a3b8]' : 'text-[#374151]'}>{s}</span>
+              <span className={i === currentStep ? 'text-[#94a3b8]' : 'text-[#374151]'}>{step}</span>
             </motion.div>
           ))}
         </div>
@@ -114,16 +194,23 @@ function ScanOverlay({ onComplete }) {
   );
 }
 
-/* ── Upload Drop Zone ───────────────────────────────────────────── */
-function UploadZone({ onUpload }) {
+/* ── Upload drop zone ───────────────────────────────────────────── */
+function UploadZone({ onFile, onDemo }) {
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
     setDragging(false);
-    onUpload();
-  }, [onUpload]);
+    const file = e.dataTransfer.files?.[0];
+    if (file) onFile(file);
+  }, [onFile]);
+
+  const handleChange = useCallback((e) => {
+    const file = e.target.files?.[0];
+    if (file) onFile(file);
+    e.target.value = '';
+  }, [onFile]);
 
   return (
     <motion.div
@@ -163,34 +250,40 @@ function UploadZone({ onUpload }) {
             {dragging ? 'Drop to analyze' : 'Upload Bank Statement'}
           </h3>
           <p className="text-[#374151] text-sm mb-6">
-            Drag & drop a PDF or CSV — or click to browse
+            Drag & drop a PDF — or click to browse
           </p>
 
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
-            className="px-7 py-3 rounded-xl font-semibold text-sm
-              bg-gradient-to-r from-[#4F8EF7] to-[#3570d4]
-              text-white shadow-lg shadow-[#4F8EF7]/25
-              hover:shadow-xl hover:shadow-[#4F8EF7]/35
+            className="px-7 py-3 rounded-xl font-semibold text-sm text-white
+              shadow-lg shadow-[#4F8EF7]/25 hover:shadow-xl hover:shadow-[#4F8EF7]/35
               transition-all duration-200"
+            style={{ background: 'linear-gradient(90deg, #4F8EF7, #3570d4)' }}
           >
-            Choose File
+            Choose PDF File
           </motion.button>
 
-          <input ref={fileRef} type="file" accept=".pdf,.csv" onChange={onUpload} className="hidden" aria-label="Upload statement" />
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf"
+            onChange={handleChange}
+            className="hidden"
+            aria-label="Upload bank statement PDF"
+          />
         </div>
 
-        {/* Corner decoration */}
+        {/* Glow decoration */}
         <div className="absolute top-3 right-3 opacity-20">
           <div className="w-16 h-16 rounded-full bg-[#4F8EF7] blur-2xl" />
         </div>
       </motion.div>
 
-      {/* Supported formats */}
+      {/* Format hint */}
       <div className="flex items-center justify-center gap-4 mt-4">
-        {['PDF', 'CSV', 'XLSX'].map((fmt) => (
+        {['PDF'].map((fmt) => (
           <span key={fmt} className="text-[10px] font-bold px-2 py-1 rounded text-[#374151]"
             style={{ background: 'rgba(26,40,64,0.5)' }}>
             {fmt}
@@ -205,7 +298,7 @@ function UploadZone({ onUpload }) {
         <span className="text-[#374151] text-sm">Don't have a statement? </span>
         <button
           id="use-demo-data-btn"
-          onClick={onUpload}
+          onClick={onDemo}
           className="text-[#4F8EF7] hover:text-[#6ba3f9] text-sm font-semibold transition-colors"
         >
           Use demo data →
@@ -215,10 +308,9 @@ function UploadZone({ onUpload }) {
   );
 }
 
-/* ── Subscription row card ──────────────────────────────────────── */
-function SubCard({ sub, onCancel }) {
-  const s = STATUS[sub.status] || STATUS.active;
-  const usageWidth = sub.usagePercentage || 0;
+/* ── Individual subscription card ───────────────────────────────── */
+function SubCard({ sub, onDismiss }) {
+  const cfg = STATUS_CFG[sub.status] ?? STATUS_CFG.unknown;
 
   return (
     <motion.div
@@ -230,111 +322,314 @@ function SubCard({ sub, onCancel }) {
       className="rounded-xl overflow-hidden"
       style={{
         background: 'linear-gradient(135deg, #111827, #0d1526)',
-        border: `1px solid #1a2840`,
-        borderLeft: `3px solid ${s.dot}`,
+        border: '1px solid #1a2840',
+        borderLeft: `3px solid ${sub.color ?? cfg.dot}`,
       }}
     >
       <div className="p-4">
         <div className="flex items-center gap-4">
-          {/* Logo */}
+          {/* Icon */}
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
-            style={{ background: `${s.dot}14`, border: `1px solid ${s.dot}25`, color: s.dot }}
+            style={{ background: `${sub.color ?? cfg.dot}14`, border: `1px solid ${sub.color ?? cfg.dot}25` }}
           >
-            {sub.name[0]}
+            {sub.icon ?? sub.name[0]}
           </div>
 
           {/* Info */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-0.5">
+            <div className="flex items-center gap-2 mb-0.5 flex-wrap">
               <span className="text-white font-semibold text-sm">{sub.name}</span>
-              <Badge variant={s.variant} size="sm">{s.label}</Badge>
-              {sub.isDuplicate && <Badge variant="purple" size="sm">Duplicate</Badge>}
+              <Badge variant={cfg.variant} size="sm">{cfg.label}</Badge>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[#374151] text-xs">{sub.category}</span>
-              {sub.status === 'unused' || sub.status === 'low-use' ? (
-                <span className="text-xs text-[#F59E0B]">
-                  Last used: {sub.lastUsed}
-                </span>
-              ) : null}
+              <span className="text-[#374151] text-xs">·</span>
+              <span className="text-[#374151] text-xs">{sub.billingFrequency ?? 'Monthly'}</span>
             </div>
           </div>
 
           {/* Price */}
           <div className="text-right shrink-0">
-            <div className="text-white font-bold">${sub.amount}/mo</div>
-            <div className="text-[#374151] text-xs">${(sub.amount * 12).toFixed(0)}/yr</div>
+            <div className="text-white font-bold">${sub.monthlyPrice?.toFixed(2)}/mo</div>
+            <div className="text-[#374151] text-xs">${sub.annualCost?.toFixed(0)}/yr</div>
           </div>
 
-          {/* Cancel button — only for suspicious */}
-          {(sub.status === 'unused' || sub.status === 'duplicate' || sub.status === 'low-use') && (
+          {/* Dismiss button for duplicates */}
+          {sub.status === 'possible-duplicate' && (
             <motion.button
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.93 }}
-              onClick={() => onCancel(sub.id)}
-              className="shrink-0 p-2 rounded-lg transition-colors duration-200"
-              style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)' }}
-              title="Remove from tracker"
+              onClick={() => onDismiss(sub.id)}
+              className="shrink-0 p-2 rounded-lg transition-colors"
+              style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.15)' }}
+              title="Dismiss duplicate"
             >
-              <Trash2 size={14} className="text-[#EF4444]" />
+              <Trash2 size={14} className="text-[#8B5CF6]" />
             </motion.button>
           )}
-        </div>
-
-        {/* Usage bar */}
-        <div className="mt-3">
-          <div className="flex justify-between mb-1.5 text-[10px]">
-            <span className="text-[#374151]">Usage</span>
-            <span style={{ color: s.dot }} className="font-semibold">{usageWidth}%</span>
-          </div>
-          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(26,40,64,0.8)' }}>
-            <motion.div
-              className="h-full rounded-full"
-              style={{ background: s.dot, boxShadow: `0 0 8px ${s.dot}60` }}
-              initial={{ width: 0 }}
-              animate={{ width: `${usageWidth}%` }}
-              transition={{ duration: 1, ease: [0.4, 0, 0.2, 1], delay: 0.2 }}
-            />
-          </div>
         </div>
       </div>
     </motion.div>
   );
 }
 
-/* ── Main page ──────────────────────────────────────────────────── */
-export default function SubscriptionPage() {
-  const [phase, setPhase] = useState('upload'); // 'upload' | 'scanning' | 'results'
-  const [subs, setSubs] = useState(subscriptionData.subscriptions);
-  const [filter, setFilter] = useState('all');
-
-  const handleUpload = () => setPhase('scanning');
-  const handleScanComplete = () => setPhase('results');
-
-  const cancelSub = (id) => setSubs(prev => prev.filter(s => s.id !== id));
-
-  const filtered = filter === 'all' ? subs : subs.filter(s => s.status === filter);
-
-  const totalMonthly = subs.reduce((acc, s) => acc + s.amount, 0);
-  const totalYearly = totalMonthly * 12;
-  const unusedCount = subs.filter(s => s.status === 'unused' || s.status === 'low-use').length;
-  const duplicateCount = subs.filter(s => s.isDuplicate).length;
-  const potentialSavings = subs
-    .filter(s => s.status === 'unused' || s.status === 'low-use' || s.isDuplicate)
-    .reduce((acc, s) => acc + s.amount, 0) * 12;
-
-  const savingsScore = Math.min(Math.round((potentialSavings / totalYearly) * 100), 100);
-
-  const PIE_COLORS = ['#4F8EF7', '#22C55E', '#F59E0B', '#8B5CF6', '#EF4444'];
-  const CustomPieTip = ({ active, payload }) =>
-    active && payload?.length ? (
-      <div className="rounded-xl px-3 py-2 text-xs" style={{ background: '#0d1526', border: '1px solid #1a2840' }}>
-        <p className="text-white font-bold">{payload[0].name}</p>
-        <p className="text-[#4F8EF7]">${payload[0].value}/mo</p>
+/* ── AI Savings Suggestions card ────────────────────────────────── */
+function AISavingsCard({ aiSuggestions, isLoading, error }) {
+  if (isLoading) {
+    return (
+      <div
+        className="rounded-2xl overflow-hidden inset-highlight"
+        style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid rgba(139,92,246,0.2)' }}
+      >
+        <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1a2840]">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)' }}>
+            <Brain size={15} className="text-[#8B5CF6]" />
+          </div>
+          <span className="text-white font-semibold">AI Savings Suggestions</span>
+          <Loader2 size={14} className="text-[#8B5CF6] animate-spin ml-auto" />
+        </div>
+        <div className="p-6 space-y-3">
+          {[70, 85, 60].map((w, i) => (
+            <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: 'rgba(139,92,246,0.06)', width: `${w}%` }} />
+          ))}
+        </div>
       </div>
-    ) : null;
+    );
+  }
 
+  if (error) {
+    return (
+      <div
+        className="rounded-2xl p-6 text-center inset-highlight"
+        style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid #1a2840' }}
+      >
+        <Brain size={24} className="text-[#374151] mx-auto mb-3" />
+        <p className="text-white font-semibold text-sm mb-1">AI Suggestions Unavailable</p>
+        <p className="text-[#374151] text-xs">{error}</p>
+      </div>
+    );
+  }
+
+  if (!aiSuggestions?.suggestions?.length) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="rounded-2xl overflow-hidden inset-highlight"
+      style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid rgba(139,92,246,0.2)', boxShadow: '0 0 40px rgba(139,92,246,0.05)' }}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-[#1a2840]">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)' }}>
+            <Brain size={15} className="text-[#8B5CF6]" />
+          </div>
+          <span className="text-white font-semibold">AI Savings Suggestions</span>
+        </div>
+        <Badge variant="purple" icon={<Zap size={10} />}>Gemini AI</Badge>
+      </div>
+
+      {/* Savings hero */}
+      <div className="px-6 py-5 border-b border-[#1a2840]"
+        style={{ background: 'rgba(139,92,246,0.04)' }}>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="text-[#374151] text-xs font-semibold uppercase tracking-wider mb-1">Estimated Annual Savings</p>
+            <div className="text-3xl font-black text-[#8B5CF6] tabular-nums">
+              ${aiSuggestions.estimatedYearlySavings?.toFixed(0) ?? '0'}
+            </div>
+          </div>
+          <div className="max-w-xs">
+            <p className="text-[#64748b] text-sm leading-relaxed">{aiSuggestions.savingsSummary}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Suggestion rows */}
+      <div className="p-6 space-y-4">
+        <p className="text-[10px] font-bold text-[#374151] uppercase tracking-wider">Top subscriptions to review</p>
+        {aiSuggestions.suggestions.slice(0, 3).map((s, i) => (
+          <motion.div
+            key={s.name}
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: i * 0.08 }}
+            className="flex items-start gap-4 p-4 rounded-xl"
+            style={{ background: 'rgba(8,15,28,0.6)', border: '1px solid #1a2840' }}
+          >
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm font-bold"
+              style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)', color: '#8B5CF6' }}>
+              {i + 1}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span className="text-white font-semibold text-sm">{s.name}</span>
+                <Badge variant="green">Save ${s.monthlySaving?.toFixed(2)}/mo</Badge>
+              </div>
+              <p className="text-[#64748b] text-xs leading-relaxed mb-2">{s.reason}</p>
+              <div className="flex items-start gap-1.5">
+                <ArrowUpRight size={11} className="text-[#22C55E] mt-0.5 shrink-0" />
+                <p className="text-xs text-[#22C55E]">{s.alternative}</p>
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MAIN PAGE
+═══════════════════════════════════════════════════════════════ */
+const SCAN_STEPS = [
+  'Reading PDF structure...',
+  'Extracting transactions...',
+  'Detecting subscriptions...',
+  'Computing analytics...',
+  'Requesting AI suggestions...',
+  'Analysis complete ✓',
+];
+
+export default function SubscriptionPage() {
+  /* ── Phase state ─────────────────────────────────────────────── */
+  const [phase, setPhase] = useState('upload');   // 'upload' | 'scanning' | 'results'
+  const [scanStep, setScanStep] = useState(0);
+  const [scanProgress, setScanProgress] = useState(0);
+
+  /* ── Data state ──────────────────────────────────────────────── */
+  const [analysis, setAnalysis] = useState(null);
+  const [aiSuggestions, setAiSuggestions] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState(null);
+  const [uploadError, setUploadError] = useState(null);
+
+  /* ── UI state ────────────────────────────────────────────────── */
+  const [subs, setSubs] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+
+  /* ── Derived filtered list ───────────────────────────────────── */
+  const filteredSubs = useMemo(() => {
+    return subs.filter((s) => {
+      const matchesCategory = categoryFilter === 'all' || s.category === categoryFilter;
+      const matchesSearch = !searchQuery ||
+        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        s.category.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [subs, searchQuery, categoryFilter]);
+
+  /* ── Summary stats from live analysis or loaded subs ─────────── */
+  const summary = analysis?.summary ?? {
+    totalMonthly: subs.reduce((a, s) => a + (s.monthlyPrice ?? 0), 0),
+    totalAnnual: 0,
+    activeCount: subs.filter((s) => s.status === 'active').length,
+    duplicateCount: subs.filter((s) => s.status === 'possible-duplicate').length,
+    potentialSavings: subs.filter((s) => s.status === 'possible-duplicate').reduce((a, s) => a + (s.monthlyPrice ?? 0) * 12, 0),
+  };
+
+  const savingsScore = Math.min(
+    Math.round(summary.potentialSavings / Math.max(summary.totalAnnual, 1) * 100),
+    100
+  );
+
+  /* ── Dismiss a subscription from the list ────────────────────── */
+  const dismissSub = useCallback((id) => {
+    setSubs((prev) => prev.filter((s) => s.id !== id));
+  }, []);
+
+  /* ── Reset ───────────────────────────────────────────────────── */
+  const reset = useCallback(() => {
+    setPhase('upload');
+    setAnalysis(null);
+    setAiSuggestions(null);
+    setAiError(null);
+    setUploadError(null);
+    setSubs([]);
+    setSearchQuery('');
+    setCategoryFilter('all');
+    setScanStep(0);
+    setScanProgress(0);
+  }, []);
+
+  /* ── Load demo data instantly ────────────────────────────────── */
+  const loadDemo = useCallback(() => {
+    setUploadError(null);
+    setAnalysis(demoSubscriptionAnalysis);
+    setSubs(demoSubscriptionAnalysis.subscriptions);
+    setAiSuggestions(demoAISuggestions);
+    setAiLoading(false);
+    setAiError(null);
+    setPhase('results');
+  }, []);
+
+  /* ── Real PDF processing ──────────────────────────────────────── */
+  const processFile = useCallback(async (file) => {
+    setUploadError(null);
+    setPhase('scanning');
+    setScanStep(0);
+    setScanProgress(5);
+
+    try {
+      // Step 1 — Extract text
+      setScanStep(0);
+      setScanProgress(15);
+      const rawText = await extractPdfText(file);
+
+      // Step 2 — Parse transactions
+      setScanStep(1);
+      setScanProgress(35);
+      await new Promise((r) => setTimeout(r, 200)); // brief visual pause
+
+      // Step 3 — Detect subscriptions
+      setScanStep(2);
+      setScanProgress(55);
+      const detected = detectSubscriptions(rawText);
+
+      if (detected.length === 0) {
+        const err = new Error('No subscriptions detected');
+        err.code = 'NO_SUBSCRIPTIONS';
+        throw err;
+      }
+
+      // Step 4 — Analyze
+      setScanStep(3);
+      setScanProgress(72);
+      const result = analyzeSubscriptions(detected);
+      setAnalysis(result);
+      setSubs(result.subscriptions);
+
+      // Step 5 — Gemini AI suggestions
+      setScanStep(4);
+      setScanProgress(88);
+      setAiLoading(true);
+      setPhase('results');
+
+      try {
+        const suggestions = await getAISavingsSuggestions(result.subscriptions);
+        setAiSuggestions(suggestions);
+      } catch (aiErr) {
+        setAiError(aiErr.message.replace('[MoneyLens] ', ''));
+      } finally {
+        setAiLoading(false);
+      }
+
+      setScanStep(5);
+      setScanProgress(100);
+
+    } catch (err) {
+      setUploadError(err);
+      setPhase('error');
+    }
+  }, []);
+
+  /* ── JSX ───────────────────────────────────────────────────────── */
   return (
     <div className="min-h-screen bg-[#080f1c]">
 
@@ -349,27 +644,32 @@ export default function SubscriptionPage() {
             <div className="inline-flex items-center gap-2 mb-4 px-3.5 py-1.5 rounded-full"
               style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)' }}>
               <TrendingDown size={14} className="text-[#EF4444]" />
-              <span className="text-[#EF4444] text-xs font-semibold">Subscription Leak Tracker</span>
+              <span className="text-[#EF4444] text-xs font-semibold">Subscription Leak Detector</span>
             </div>
-            <h1 className="text-headline text-white mb-4">
-              Find Your Money Leaks
-            </h1>
+            <h1 className="text-headline text-white mb-4">Find Your Money Leaks</h1>
             <p className="text-[#374151] max-w-md mx-auto text-[15px] leading-relaxed">
-              Upload your bank statement. Our AI identifies every subscription,
-              flags unused ones, and calculates exactly how much you're wasting.
+              Upload your bank statement PDF. Our AI identifies every subscription,
+              detects duplicates, and shows exactly how much you could save.
             </p>
           </motion.div>
 
-          {/* ── Phases ── */}
+          {/* ── Phase panels ── */}
           <AnimatePresence mode="wait">
             {phase === 'upload' && (
               <motion.div key="upload" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <UploadZone onUpload={handleUpload} />
+                <UploadZone onFile={processFile} onDemo={loadDemo} />
               </motion.div>
             )}
+
             {phase === 'scanning' && (
               <motion.div key="scanning" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <ScanOverlay onComplete={handleScanComplete} />
+                <ScanOverlay steps={SCAN_STEPS} currentStep={scanStep} progress={scanProgress} />
+              </motion.div>
+            )}
+
+            {phase === 'error' && (
+              <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <ErrorCard error={uploadError} onRetry={reset} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -378,7 +678,7 @@ export default function SubscriptionPage() {
 
       {/* ── Results ── */}
       <AnimatePresence>
-        {phase === 'results' && (
+        {phase === 'results' && analysis && (
           <motion.div
             key="results"
             initial={{ opacity: 0, y: 30 }}
@@ -398,30 +698,25 @@ export default function SubscriptionPage() {
                 boxShadow: '0 0 80px rgba(239,68,68,0.07)',
               }}
             >
-              {/* Top bar */}
               <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#EF4444]/60 to-transparent" />
-
               <div className="flex flex-col lg:flex-row items-center justify-center gap-10">
-                {/* Ring */}
                 <ScoreRing
                   score={savingsScore}
                   size={150}
                   strokeWidth={11}
                   color="#EF4444"
-                  label="leak"
+                  label="waste"
                   id="savings-ring"
                   pulseGlow
                   animated
                 />
-
-                {/* Numbers */}
                 <div className="space-y-1 text-center lg:text-left">
-                  <p className="text-[#374151] text-sm font-medium uppercase tracking-wider">Annual Subscription Waste</p>
+                  <p className="text-[#374151] text-sm font-medium uppercase tracking-wider">Potential Annual Savings</p>
                   <div className="text-5xl font-black text-[#EF4444] tabular-nums">
-                    $<AnimatedCounter to={potentialSavings} suffix="" duration={1800} />
+                    $<AnimatedCounter to={summary.potentialSavings} suffix="" duration={1800} />
                   </div>
                   <p className="text-[#64748b] text-sm">
-                    Across {unusedCount} unused · {duplicateCount} duplicate subscription{duplicateCount !== 1 ? 's' : ''}
+                    Across {summary.duplicateCount} duplicate subscription{summary.duplicateCount !== 1 ? 's' : ''}
                   </p>
                 </div>
               </div>
@@ -430,11 +725,11 @@ export default function SubscriptionPage() {
             {/* ── Stat row ── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               {[
-                { label: 'Monthly Spend', value: `$${totalMonthly.toFixed(0)}`, color: '#F1F5F9', to: totalMonthly, prefix: '$' },
-                { label: 'Annual Spend', value: `$${totalYearly.toFixed(0)}`, color: '#F59E0B', to: totalYearly, prefix: '$' },
-                { label: 'Unused / Low', value: unusedCount, color: '#EF4444', to: unusedCount, prefix: '' },
-                { label: 'Potential Save', value: `$${potentialSavings.toFixed(0)}/yr`, color: '#22C55E', to: potentialSavings, prefix: '$' },
-              ].map(({ label, color, to, prefix }, i) => (
+                { label: 'Monthly Spend',    to: summary.totalMonthly,   prefix: '$', color: '#F1F5F9', suffix: '/mo' },
+                { label: 'Annual Spend',     to: summary.totalAnnual,    prefix: '$', color: '#F59E0B', suffix: '/yr' },
+                { label: 'Subscriptions',    to: subs.length,            prefix: '',  color: '#4F8EF7', suffix: ''    },
+                { label: 'Possible Savings', to: summary.potentialSavings, prefix: '$', color: '#22C55E', suffix: '/yr' },
+              ].map(({ label, to, prefix, color, suffix }, i) => (
                 <motion.div
                   key={label}
                   initial={{ opacity: 0, y: 12 }}
@@ -444,8 +739,7 @@ export default function SubscriptionPage() {
                   style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid #1a2840' }}
                 >
                   <div className="text-xl font-black mb-0.5 tabular-nums" style={{ color }}>
-                    <AnimatedCounter to={to} prefix={prefix} suffix="" duration={1800} />
-                    {label === 'Annual Spend' ? '' : label === 'Potential Save' ? '/yr' : ''}
+                    <AnimatedCounter to={to} prefix={prefix} suffix={suffix} duration={1800} />
                   </div>
                   <div className="text-[#374151] text-xs">{label}</div>
                 </motion.div>
@@ -454,7 +748,7 @@ export default function SubscriptionPage() {
 
             {/* ── Charts row ── */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
-              {/* Category breakdown */}
+              {/* Category pie */}
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -466,10 +760,17 @@ export default function SubscriptionPage() {
                 <div style={{ height: 200 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={subscriptionData.categoryBreakdown} dataKey="amount" nameKey="category"
-                        cx="50%" cy="50%" outerRadius={80} strokeWidth={0}>
-                        {subscriptionData.categoryBreakdown.map((_, i) => (
-                          <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      <Pie
+                        data={analysis.categoryBreakdown}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        strokeWidth={0}
+                      >
+                        {analysis.categoryBreakdown.map((entry, i) => (
+                          <Cell key={i} fill={entry.color ?? PIE_COLORS[i % PIE_COLORS.length]} />
                         ))}
                       </Pie>
                       <Tooltip content={<CustomPieTip />} />
@@ -477,16 +778,17 @@ export default function SubscriptionPage() {
                   </ResponsiveContainer>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-2">
-                  {subscriptionData.categoryBreakdown.map(({ category }, i) => (
-                    <span key={category} className="flex items-center gap-1.5 text-xs text-[#64748b]">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                      {category}
+                  {analysis.categoryBreakdown.map((entry, i) => (
+                    <span key={entry.name} className="flex items-center gap-1.5 text-xs text-[#64748b]">
+                      <span className="w-2 h-2 rounded-full shrink-0"
+                        style={{ background: entry.color ?? PIE_COLORS[i % PIE_COLORS.length] }} />
+                      {entry.name}
                     </span>
                   ))}
                 </div>
               </motion.div>
 
-              {/* Monthly bar */}
+              {/* Monthly trend bar chart */}
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -497,7 +799,7 @@ export default function SubscriptionPage() {
                 <h3 className="text-white font-semibold text-[15px] mb-5">Monthly Spend Trend</h3>
                 <div style={{ height: 200 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={subscriptionData.monthlyTrend} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                    <BarChart data={analysis.monthlyTrend} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="2 4" stroke="rgba(26,40,64,0.6)" vertical={false} />
                       <XAxis dataKey="month" tick={{ fill: '#374151', fontSize: 10 }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fill: '#374151', fontSize: 10 }} axisLine={false} tickLine={false} />
@@ -507,7 +809,7 @@ export default function SubscriptionPage() {
                         labelStyle={{ color: '#64748b' }}
                         itemStyle={{ color: '#4F8EF7' }}
                       />
-                      <Bar dataKey="amount" fill="url(#barGrad)" radius={[4, 4, 0, 0]}>
+                      <Bar dataKey="spent" fill="url(#barGrad)" radius={[4, 4, 0, 0]}>
                         <defs>
                           <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#4F8EF7" />
@@ -521,6 +823,11 @@ export default function SubscriptionPage() {
               </motion.div>
             </div>
 
+            {/* ── AI Savings Suggestions ── */}
+            <div className="mb-8">
+              <AISavingsCard aiSuggestions={aiSuggestions} isLoading={aiLoading} error={aiError} />
+            </div>
+
             {/* ── Subscription list ── */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -529,71 +836,94 @@ export default function SubscriptionPage() {
               className="rounded-2xl overflow-hidden inset-highlight"
               style={{ background: 'linear-gradient(135deg, #111827, #0d1526)', border: '1px solid #1a2840' }}
             >
-              {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[#1a2840] flex-wrap gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(79,142,247,0.1)', border: '1px solid rgba(79,142,247,0.15)' }}>
-                    <CreditCard size={15} className="text-[#4F8EF7]" />
+              {/* Header with search + filters */}
+              <div className="px-6 py-4 border-b border-[#1a2840]">
+                <div className="flex items-center justify-between gap-4 flex-wrap mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+                      style={{ background: 'rgba(79,142,247,0.1)', border: '1px solid rgba(79,142,247,0.15)' }}>
+                      <CreditCard size={15} className="text-[#4F8EF7]" />
+                    </div>
+                    <span className="text-white font-semibold">All Subscriptions</span>
+                    <span className="text-[#374151] text-sm">({filteredSubs.length})</span>
                   </div>
-                  <span className="text-white font-semibold">All Subscriptions</span>
-                  <span className="text-[#374151] text-sm">({subs.length})</span>
+
+                  {/* Search */}
+                  <div
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg flex-1 sm:flex-none sm:w-52"
+                    style={{ background: 'rgba(8,15,28,0.8)', border: '1px solid #1a2840' }}
+                  >
+                    <Search size={13} className="text-[#374151] shrink-0" />
+                    <input
+                      type="text"
+                      placeholder="Search subscriptions..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="bg-transparent text-white text-xs placeholder-[#374151] outline-none flex-1 min-w-0"
+                      aria-label="Search subscriptions"
+                    />
+                  </div>
                 </div>
 
-                {/* Filters */}
-                <div className="flex items-center gap-1.5">
-                  {['all', 'active', 'low-use', 'unused', 'duplicate'].map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setFilter(f)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 capitalize"
-                      style={{
-                        background: filter === f ? 'rgba(79,142,247,0.12)' : 'transparent',
-                        border: `1px solid ${filter === f ? 'rgba(79,142,247,0.2)' : 'transparent'}`,
-                        color: filter === f ? '#4F8EF7' : '#374151',
-                      }}
-                    >
-                      {f}
-                    </button>
-                  ))}
+                {/* Category filter chips */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {CATEGORY_FILTERS.map(({ key, label }) => {
+                    const count = key === 'all' ? subs.length : subs.filter((s) => s.category === key).length;
+                    if (key !== 'all' && count === 0) return null;
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => setCategoryFilter(key)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150"
+                        style={{
+                          background: categoryFilter === key ? 'rgba(79,142,247,0.12)' : 'transparent',
+                          border: `1px solid ${categoryFilter === key ? 'rgba(79,142,247,0.2)' : 'transparent'}`,
+                          color: categoryFilter === key ? '#4F8EF7' : '#374151',
+                        }}
+                      >
+                        {label} {key !== 'all' && <span className="opacity-60">({count})</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Cards */}
               <div className="p-4 space-y-3">
                 <AnimatePresence>
-                  {filtered.map((sub) => (
-                    <SubCard key={sub.id} sub={sub} onCancel={cancelSub} />
+                  {filteredSubs.map((sub) => (
+                    <SubCard key={sub.id} sub={sub} onDismiss={dismissSub} />
                   ))}
                 </AnimatePresence>
 
-                {filtered.length === 0 && (
+                {filteredSubs.length === 0 && (
                   <div className="py-16 text-center">
                     <div className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
                       style={{ background: 'rgba(79,142,247,0.08)', border: '1px solid rgba(79,142,247,0.12)' }}>
                       <CheckCircle size={22} className="text-[#22C55E]" />
                     </div>
-                    <p className="text-white font-semibold mb-1">All clear!</p>
-                    <p className="text-[#374151] text-sm">No subscriptions match this filter.</p>
+                    <p className="text-white font-semibold mb-1">No results</p>
+                    <p className="text-[#374151] text-sm">No subscriptions match your current filter.</p>
                   </div>
                 )}
               </div>
 
-              {/* Savings footer */}
+              {/* Footer */}
               <div
                 className="px-6 py-4 border-t border-[#1a2840] flex items-center justify-between flex-wrap gap-3"
                 style={{ background: 'rgba(8,15,28,0.5)' }}
               >
                 <div className="text-sm text-[#374151]">
-                  Cancelling unused subscriptions saves{' '}
-                  <span className="text-[#22C55E] font-bold">${potentialSavings.toFixed(0)}/year</span>
+                  Possible savings:{' '}
+                  <span className="text-[#22C55E] font-bold">${summary.potentialSavings?.toFixed(0)}/year</span>
                 </div>
                 <button
-                  id="reset-demo-btn"
-                  onClick={() => { setSubs(subscriptionData.subscriptions); setFilter('all'); setPhase('upload'); }}
+                  id="reset-sub-btn"
+                  onClick={reset}
                   className="flex items-center gap-1.5 text-xs text-[#374151] hover:text-[#64748b] transition-colors font-medium"
                 >
                   <RefreshCw size={12} />
-                  Reset Demo
+                  Upload New Statement
                 </button>
               </div>
             </motion.div>
